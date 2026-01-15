@@ -8,6 +8,49 @@ Creare ed eseguire uno script (es. in bash con curl) che lancia moltissime richi
 - Rate limiter su /article/search
 - Rate limiter globale
 
+# Challenge 1 — Assenza di Rate Limiting su Rotta Pubblica 
+## Obiettivo 
+Dimostrare che la mancanza di un meccanismo di rate limiting sulla rotta pubblica `/article/search` permette un attacco DoS (Denial of Service) tramite un numero elevato di richieste consecutive.
+## Contesto 
+La rotta `/article/search` è accessibile pubblicamente e non presenta alcuna protezione contro richieste ripetute. Un attaccante può sfruttare questa mancanza per saturare il server inviando migliaia di richieste al secondo.
+# 1. ATTACCO 
+## Implementazione dell’attacco
+ È stato creato uno script bash che utilizza `curl` per inviare migliaia di richieste alla rotta vulnerabile.
+## Script `dos.sh`:
+su bash inseriamo URL="http://cyber.blog:8000/article/search?query=test" for i in {1..10000} do curl -s $URL > /dev/null & done wait echo "Attacco DoS completato"
+## Screenshot dell’attacco
+
+## Verifica dell’attacco riuscito
+Durante l’esecuzione dello script si osservano:
+-rallentamenti significativi del sito;
+-aumento del tempo di risposta;
+-possibili errori o timeout.
+L’attacco è quindi andato a buon fine.
+## 2. MITIGAZIONE
+## Implementazione del Rate Limiter
+Laravel permette di definire rate limiter personalizzati tramite RateLimiter.
+Modifica in app/Providers/AppServiceProvider.php:
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Support\Facades\RateLimiter;
+public function boot()
+{
+    RateLimiter::for('search', function ($request) {
+        return [
+            Limit::perMinute(30)->by($request->ip()),
+            Limit::perMinute(10)->by($request->userAgent()),
+        ];
+    });
+}
+## Applicazione del middleware alla rotta:
+Nel tuo routes/web.php, ho modificato la rotta così:
+Route::get('/articles/search', [ArticleController::class, 'articleSearch'])
+    ->name('articles.search')
+    ->middleware('throttle:search-limit');
+
+
+
+
 ## Logging mancante per operazioni critiche
 
 ### Scenario:
