@@ -51,7 +51,13 @@ class AdminController extends Controller
             // Puoi anche registrare l'errore in un log file o eseguire altre azioni di recupero
         }
         
-        return view('admin.dashboard', compact('adminRequests', 'revisorRequests', 'writerRequests','financialData'));
+        return view('admin.dashboard', [
+           'adminRequests' => $adminRequests,
+           'revisorRequests' => $revisorRequests,
+           'writerRequests' => $writerRequests,
+]);
+
+
     }
 
     public function setAdmin(User $user){
