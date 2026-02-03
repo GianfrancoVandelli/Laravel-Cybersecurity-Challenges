@@ -33,7 +33,11 @@ class AppServiceProvider extends ServiceProvider
             $tags = Tag::all();
             View::share(['tags' => $tags]);
         }
-        RateLimiter::for('public-requests', function ($request) {
-             return [ Limit::perMinute(30)->by($request->ip()), ]; }); 
+        RateLimiter::for('search', function ($request) {
+        return [
+            Limit::perMinute(30)->by($request->ip()),
+            Limit::perMinute(10)->by($request->userAgent()),
+        ];
+        }); 
     }
 }
