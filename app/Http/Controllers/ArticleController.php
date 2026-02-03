@@ -62,6 +62,9 @@ class ArticleController extends Controller implements HasMiddleware
             'user_id' => Auth::user()->id,
             'slug' => Str::slug($request->title),
         ]);
+
+        Log::info('Article created', [
+             'user_id' => Auth::id(), 'article_id' => $article->id, 'title' => $article->title, 'time' => now() ]);
         
         $tags = explode(',', $request->tags);
 
@@ -120,6 +123,9 @@ class ArticleController extends Controller implements HasMiddleware
             'slug' => Str::slug($request->title),
         ]);
 
+        Log::info('Article updated', [
+             'user_id' => Auth::id(), 'article_id' => $article->id, 'time' => now() ]);
+
         if($request->image){
             Storage::delete($article->image);
             $article->update([
@@ -154,6 +160,9 @@ class ArticleController extends Controller implements HasMiddleware
         foreach ($article->tags as $tag) {
             $article->tags()->detach($tag);
         }
+
+        Log::warning('Article deleted', [ 
+            'user_id' => Auth::id(), 'article_id' => $article->id, 'time' => now() ]);
         $article->delete();
         
         return redirect()->back()->with('message', 'Articolo cancellato con successo');
