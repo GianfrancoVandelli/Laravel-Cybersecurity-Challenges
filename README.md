@@ -222,7 +222,7 @@ maggiore sicurezza complessiva
 Mitigazione completata con successo.
 
 ## Obiettivo CHALLENGE 4 : Manomissione input (SSRF Attack)
-## 2 Attacco
+## 1 Attacco
 Un utente writer (non admin) modifica manualmente una delle opzioni della select:
 <option selected value="http://internal.finance:8001/user-data.php">
     NewsAPI - IT
@@ -237,7 +237,7 @@ http://internal.finance:8001/user-data.php;
 
 4-L’utente writer, non autorizzato, ottiene informazioni riservate.
 
-## 3 Mitigazione
+## 2 Mitigazione
 La mitigazione è stata implementata in due punti fondamentali:
 1-Miglioramento della validazione in Livewire
 ## esempi:
@@ -267,6 +267,102 @@ if (!Str::startsWith($url, $allowedDomains)) {
 3-Rimozione della select vulnerabile
 ## esempio:
 <option value="newsapi_it">NewsAPI - IT</option>
+
+
+## Obiettivo CHALLENGE 5 — Validazione contenuto articolo non presente o non corretta (Stored XSS)
+
+## 1 Attacco
+Passaggi dell’attacco
+L’utente writer apre la pagina di creazione articolo.
+TinyMCE impedisce l’inserimento diretto di script, ma…
+L’attaccante apre BurpSuite e intercetta la richiesta POST verso /articles/store.
+Modifica il campo body inserendo un payload XSS:
+<script>alert('hacked')</script>
+Invia la richiesta modificata.
+L’articolo viene salvato con lo script malevolo.
+Quando un utente visualizza l’articolo → alert XSS eseguito.
+Screenshot BurpSuite pagina intercettata:
+(screenshots/challenge5/Burpsuiite.png)
+
+## 2 Mitigazione:
+## 1: Sanitizzazione del contenuto PRIMA del salvataggio (server‑side)
+Laravel non filtra automaticamente HTML pericoloso.
+La soluzione corretta è usare un filtro server‑side come HTMLPurifier.
+INSTALLAZIONE:
+codice : composer require mews/purifier
+
+PUBBLICAZIONE CONFIGURAZIONE:
+codice: php artisan vendor:publish --provider="Mews\Purifier\PurifierServiceProvider"
+
+Nell'ArticleController nel metodo store() e update() inserire codice:
+
+use Mews\Purifier\Facades\Purifier;
+
+$cleanBody = Purifier::clean($request->body);
+
+$article = Article::create([
+    'title' => $request->title,
+    'subtitle' => $request->subtitle,
+    'body' => $cleanBody,
+    ...
+]);
+
+Questo rimuove:
+script;
+attributi come onerror;
+payload XSS noti.
+
+## 2: Sanitizzazione anche in fase di visualizzazione
+Per sicurezza, anche la view deve essere protetta.
+Nel file: resources/views/articles/show.blade.php, sostituire : {!! $article->body !!} in {!! Purifier::clean($article->body) !!}, questo garantisce che anche se un payload sfuggisse al salvataggio,non verrà mai eseguito nel browser dell’utente.
+
+## 3 Validazione migliorata del campo body
+Nel controller:
+
+$request->validate([
+    'body' => ['required', 'string', 'min:10']
+]);
+
+E aggiungere un controllo manuale (difesa extra):
+
+if (stripos($request->body, '<script') !== false) {
+    return back()->with('alert', 'Contenuto non consentito');
+}.
+
+## CHALLENGE 6 — Uso non corretto della proprietà fillable nei modelli (Mass Assignment Attack):
+## 1 Attacco :
+il Mass Assignment Attack:
+1)L’utente apre la pagina di modifica profilo.
+2)Il form permette di modificare solo:
+nome;
+email;
+password.
+3)L’attaccante apre “Ispeziona elemento” e aggiunge un campo nascosto:
+<input type="hidden" name="is_admin" value="1">
+4)Invia il form.
+5)Se il modello User non ha fillable configurato correttamente, Laravel accetta il campo aggiuntivo.
+6)L’utente diventa admin senza autorizzazione.
+
+## 2 Mitigazione :
+La mitigazione consiste nel configurare correttamente il modello User.
+## Esempio vulnerabile:
+protected $fillable = [''];
+## Esempio corretto (mitigazione)
+Nel modello:
+app/Models/User.php inserire:
+protected $fillable = [
+    'name',
+    'email',
+    'password',
+];
+Questo impedisce a Laravel di accettare campi non previsti.
+
+
+
+
+
+
+
 
 
 
